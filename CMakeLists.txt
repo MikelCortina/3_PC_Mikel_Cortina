@@ -1,80 +1,138 @@
-cmake_minimum_required(VERSION 3.16)
+cmake_minimum_required(VERSION 3.20)
 
-project(OpenGLApp LANGUAGES CXX)
-
-set(CMAKE_CXX_STANDARD 17)
-set(CMAKE_CXX_STANDARD_REQUIRED ON)
-
-# Directorios base
-set(ROOT_DIR ${CMAKE_CURRENT_SOURCE_DIR})
-set(INCLUDE_DIR ${ROOT_DIR}/include)
-set(SRC_DIR ${ROOT_DIR}/src)
-set(EXTERNAL_DIR ${ROOT_DIR}/external)
-
-# Evitar configurar dentro del directorio fuente
-if (CMAKE_BINARY_DIR STREQUAL CMAKE_SOURCE_DIR)
-    message(FATAL_ERROR "Usa siempre: cmake -S . -B build")
-endif()
-
-# Directorios de salida
-set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/lib)
-set(CMAKE_LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/lib)
-set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
-
-# Validación de dependencias
-if(NOT EXISTS ${SRC_DIR})
-    message(FATAL_ERROR "No existe src/")
-endif()
-
-if(NOT EXISTS ${INCLUDE_DIR})
-    message(FATAL_ERROR "No existe include/")
-endif()
-
-if(NOT EXISTS ${EXTERNAL_DIR}/glfw)
-    message(FATAL_ERROR "No existe external/glfw")
-endif()
-
-if(NOT EXISTS ${EXTERNAL_DIR}/glad/src/glad.c)
-    message(FATAL_ERROR "No existe external/glad/src/glad.c")
-endif()
-
-# GLFW (trae su propio CMakeLists.txt)
-add_subdirectory(${EXTERNAL_DIR}/glfw)
-
-# Glad (lo compilas como librería)
-add_library(glad ${EXTERNAL_DIR}/glad/src/glad.c)
-target_include_directories(glad PUBLIC ${EXTERNAL_DIR}/glad/include)
-
-# Archivos fuente y cabeceras
-file(GLOB_RECURSE CPP_FILES ${SRC_DIR}/*.cpp)
-file(GLOB_RECURSE H_FILES ${INCLUDE_DIR}/*.h)
-
-add_executable(OpenGLApp ${CPP_FILES} ${H_FILES})
-
-source_group("Source Files" FILES ${CPP_FILES})
-source_group("Header Files" FILES ${H_FILES})
-
-# Includes
-target_include_directories(OpenGLApp PRIVATE
-    ${INCLUDE_DIR}
-    ${EXTERNAL_DIR}/glad/include
-    ${EXTERNAL_DIR}/glfw/include
-    ${EXTERNAL_DIR}/glm
+project(${PROJECT_NAME}
+    LANGUAGES CXX
 )
 
-# Linkeo multiplataforma
-if (WIN32)
-    target_link_libraries(OpenGLApp PRIVATE glad glfw opengl32)
-elseif(APPLE)
-    find_library(COCOA Cocoa REQUIRED)
-    find_library(IOKIT IOKit REQUIRED)
-    find_library(COREVIDEO CoreVideo REQUIRED)
+# --------------------------------------------------
+# Ensure required directories exist
+# --------------------------------------------------
+foreach(dir
+    src
+    include
+    external
+    build
+)
+    if (NOT EXISTS ${CMAKE_SOURCE_DIR}/${dir})
+        file(MAKE_DIRECTORY ${CMAKE_SOURCE_DIR}/${dir})
+    endif()
+endforeach()
 
-    target_link_libraries(OpenGLApp PRIVATE
-        glad glfw
-        ${COCOA} ${IOKIT} ${COREVIDEO}
+# --------------------------------------------------
+# C++ configuration
+# --------------------------------------------------
+set(CMAKE_CXX_STANDARD 14)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+cmake_minimum_required(VERSION 3.20)
+
+project(${PROJECT_NAME}
+    LANGUAGES CXX
+)
+
+# --------------------------------------------------
+# Ensure base directories exist
+# --------------------------------------------------
+foreach(dir
+    src
+    include
+    external
+)
+    if (NOT EXISTS ${CMAKE_SOURCE_DIR}/${dir})
+        file(MAKE_DIRECTORY ${CMAKE_SOURCE_DIR}/${dir})
+    endif()
+endforeach()
+
+# --------------------------------------------------
+# C++ configuration (C++14)
+# --------------------------------------------------
+set(CMAKE_CXX_STANDARD 14)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+
+# --------------------------------------------------
+# Output directories
+# --------------------------------------------------
+set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+set(CMAKE_LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/lib)
+
+# --------------------------------------------------
+# Project sources (recursive)
+# --------------------------------------------------
+file(GLOB_RECURSE PROJECT_SOURCES CONFIGURE_DEPENDS
+    ${CMAKE_SOURCE_DIR}/src/*.cpp
+)
+
+file(GLOB_RECURSE PROJECT_HEADERS CONFIGURE_DEPENDS
+    ${CMAKE_SOURCE_DIR}/include/*.h
+    ${CMAKE_SOURCE_DIR}/include/*.hpp
+)
+
+add_executable(${PROJECT_NAME}
+    ${PROJECT_SOURCES}
+    ${PROJECT_HEADERS}
+)
+
+target_include_directories(${PROJECT_NAME}
+    PRIVATE
+        ${CMAKE_SOURCE_DIR}/include
+)
+
+# --------------------------------------------------
+# OpenGL
+# --------------------------------------------------
+find_package(OpenGL REQUIRED)
+target_link_libraries(${PROJECT_NAME}
+    PRIVATE OpenGL::GL
+)
+
+# ==================================================
+# GLAD (manual: glad.c + headers)
+# ==================================================
+set(GLAD_ROOT ${CMAKE_SOURCE_DIR}/external/glad)
+
+if (EXISTS ${GLAD_ROOT}/src/glad.c)
+    add_library(glad STATIC
+        ${GLAD_ROOT}/src/glad.c
     )
-else() # Linux
-    find_package(OpenGL REQUIRED)
-    target_link_libraries(OpenGLApp PRIVATE glad glfw OpenGL::GL dl pthread X11)
+
+    target_include_directories(glad
+        PUBLIC
+            ${GLAD_ROOT}/include
+    )
+
+    target_link_libraries(${PROJECT_NAME}
+        PRIVATE glad
+    )
+endif()
+
+# ==================================================
+# GLFW (official repo with CMake)
+# ==================================================
+set(GLFW_ROOT ${CMAKE_SOURCE_DIR}/external/glfw)
+
+if (EXISTS ${GLFW_ROOT}/CMakeLists.txt)
+    set(GLFW_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+    set(GLFW_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+    set(GLFW_BUILD_DOCS OFF CACHE BOOL "" FORCE)
+    set(GLFW_INSTALL OFF CACHE BOOL "" FORCE)
+
+    add_subdirectory(${GLFW_ROOT})
+
+    target_link_libraries(${PROJECT_NAME}
+        PRIVATE glfw
+    )
+endif()
+
+# --------------------------------------------------
+# Compiler warnings
+# --------------------------------------------------
+if (MSVC)
+    target_compile_options(${PROJECT_NAME}
+        PRIVATE /W4 /permissive-
+    )
+else()
+    target_compile_options(${PROJECT_NAME}
+        PRIVATE -Wall -Wextra -Wpedantic
+    )
 endif()

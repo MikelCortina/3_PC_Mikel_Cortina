@@ -1,23 +1,26 @@
-#ifndef APP_H
-#define APP_H
-
+#pragma once
 #include <glad/glad.h>
 #include <GLFW/glfw3.h>
+#include <string>
+
 
 class App {
 public:
     App();
     ~App();
-
     void run();
 
 private:
-    void init();
-    void loop();
-    void cleanup();
-
-
     GLFWwindow* window = nullptr;
-};
+    void init();
+    void mainLoop();
+    void cleanup();
+	std::string loadShaderSource(const std::string& filepath);
+	void CreateVBO();
 
-#endif
+    std::string vertexShaderSource;
+	std::string fragmentShaderSource;
+	unsigned int VBO, VAO, shaderProgram;
+
+
+};

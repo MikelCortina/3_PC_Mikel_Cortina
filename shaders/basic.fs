@@ -1,10 +1,12 @@
-#version 330 core
+#version 330 core 
 
-// Color final del píxel
 out vec4 FragColor;
+
+in vec2 TexCoord;
+
+uniform sampler2D texture1;
 
 void main()
 {
-    // Color fijo (verde azulado)
-    FragColor = vec4(0.8, 0.3, 0.2, 1.0);
+    FragColor = texture(texture1, TexCoord);
 }
