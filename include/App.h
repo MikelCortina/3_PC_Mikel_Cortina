@@ -16,6 +16,7 @@ private:
     void loop();
     void cleanup();
 
+
     GLFWwindow* window = nullptr;
 };
 
